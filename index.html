@@ -59,10 +59,24 @@
 <body>
 <canvas id="gl"></canvas>
 <div class="ui" id="brand"><b>عامر كريم</b><span>AMER KARIM</span></div>
+<svg id="cockpit" class="hidden" viewBox="0 0 1000 620" preserveAspectRatio="none" style="position:fixed;inset:0;width:100%;height:100%;z-index:5;pointer-events:none">
+  <g fill="none" stroke="rgba(210,225,255,.22)" stroke-width="1.4">
+    <path d="M0 620 L0 120 Q500 -40 1000 120 L1000 620"/>
+    <path d="M0 560 L120 300 Q500 180 880 300 L1000 560"/>
+    <path d="M500 60 L500 140"/><path d="M470 100 L530 100"/>
+    <circle cx="500" cy="360" r="150" stroke-dasharray="2 12" stroke-width="1"/>
+    <path d="M60 470 L160 470 M840 470 L940 470" stroke-width="1"/>
+  </g>
+  <g fill="rgba(210,225,255,.35)" font-size="11" font-family="monospace">
+    <text x="70" y="452">ALT</text><text x="880" y="452">SPD</text>
+  </g>
+</svg>
 <div class="ui" id="hud">
   <div id="reticle"></div>
   <div id="top">
     <button id="bTour">جولة</button>
+    <button id="bCock">كبينة</button>
+    <button id="bFS">ملء</button>
     <button id="bLang">EN</button>
     <button id="bHud">إخفاء</button>
     <button id="bShot">صورة</button>
@@ -73,8 +87,12 @@
     <div class="v" id="vNear">—</div>
     <div class="k" id="kSpeed">السرعة</div>
     <div class="bar"><i id="bSpeed"></i></div>
-    <div class="k" id="kDepth" style="margin-top:12px">المسافة</div>
-    <div class="v" id="vDepth" style="margin:0">—</div>
+    <div class="k" id="kAlt" style="margin-top:12px">الارتفاع</div>
+    <div class="v" id="vAlt" style="margin:0 0 10px">—</div>
+    <div class="k" id="kDepth">المسافة</div>
+    <div class="v" id="vDepth" style="margin:0 0 10px">—</div>
+    <div class="k" id="kMode">الوضع</div>
+    <div class="v" id="vMode" style="margin:0">—</div>
   </div>
   <div class="panel" id="right">
     <h4 id="kDest">الذكريات</h4>
@@ -538,7 +556,11 @@
     if(best){
       document.getElementById('vNear').textContent = LANG.ar? best.ar : best.en;
       document.getElementById('vDepth').textContent = Math.round(bd) + (LANG.ar?' وحدة':' u');
-      document.getElementById('bSpeed').style.width = Math.min(100, (keys['shift']?100:40)) + '%';
+      document.getElementById('bSpeed').style.width = Math.min(100, (keys['shift']?100: (keys['w']||keys['s']||keys['a']||keys['d']?55:6))) + '%';
+      document.getElementById('vAlt').textContent = Math.round(cam.y) + (LANG.ar?' وحدة':' u');
+      document.getElementById('vMode').textContent = target ? (LANG.ar?'في الطريق':'Travelling')
+        : (keys['shift']&&(keys['w']||keys['s']||keys['a']||keys['d']) ? (LANG.ar?'تسريع':'Boost')
+        : ((keys['w']||keys['s']||keys['a']||keys['d']) ? (LANG.ar?'طيران':'Flight') : (LANG.ar?'ساكن':'Idle')));
       if(bd < 420){
         document.getElementById('cap').textContent = best.cap;
         document.getElementById('cap').style.opacity = Math.min(1, (420-bd)/160);
@@ -695,6 +717,16 @@
       : 'Drag to look · WASD to move · Shift boost · Space brake';
     buildDest();
   };
+  document.getElementById('bCock').onclick = (e)=>{
+    const c = document.getElementById('cockpit');
+    const off = c.classList.toggle('hidden');
+    e.target.classList.toggle('on', !off);
+  };
+  document.getElementById('bFS').onclick = ()=>{
+    const d = document.documentElement;
+    if(!document.fullscreenElement){ (d.requestFullscreen||d.webkitRequestFullscreen||function(){}).call(d); }
+    else { (document.exitFullscreen||document.webkitExitFullscreen||function(){}).call(document); }
+  };
   document.getElementById('bHud').onclick = (e)=>{
     const hud = document.getElementById('hud');
     const off = hud.classList.toggle('hidden');
@@ -711,6 +743,12 @@
     e.target.classList.toggle('on', on);
     e.target.textContent = on ? (LANG.ar?'إيقاف':'Mute') : (LANG.ar?'صوت':'Sound');
   };
+
+  // touch: press and hold anywhere to fly forward, drag to steer
+  let touchFly = false;
+  cv.addEventListener('touchstart', (e)=>{ touchFly = true; }, {passive:true});
+  cv.addEventListener('touchend', ()=>{ touchFly = false; }, {passive:true});
+  setInterval(()=>{ if(touchFly && running && !target){ cam.z -= Math.cos(cam.yaw)*70*0.05; cam.x -= Math.sin(cam.yaw)*70*0.05; } }, 50);
 
   window.addEventListener('resize', resize);
   resize(); makeStars(); buildDest();
